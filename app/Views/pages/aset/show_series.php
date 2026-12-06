@@ -101,6 +101,7 @@ $isAdmin = strtolower((string) (session('user_role') ?? '')) === 'admin';
       ['label' => 'Nama',       'value' => $aset['nama'] ?? '-'],
       ['label' => 'Jenis',      'value' => $aset['jenis'] ?? '-'],
       ['label' => 'Kategori',   'value' => $aset['kategori'] ?? '-'],
+      ['label' => 'Unit Pengelola', 'value' => \App\Config\IPSRS::labelPengelola($aset['unit_pengelola'] ?? null)],
       ['label' => 'Lokasi',     'value' => $locValue],
       ['label' => 'Gedung',     'value' => $series['gedung'] ?? '-'],
       ['label' => 'Lantai',     'value' => $series['lantai'] ?? '-'],

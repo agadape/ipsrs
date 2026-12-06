@@ -25,8 +25,8 @@
   <table>
     <thead><tr>
       <th style="width:4%">No</th><th style="width:12%">No. Inventaris</th><th style="width:16%">Nama Aset</th>
-      <th style="width:10%">Kategori</th><th style="width:10%">Merk / Model</th><th style="width:11%">No. Seri</th>
-      <th style="width:25%">Lokasi</th><th style="width:12%">Status</th>
+      <th style="width:10%">Kategori</th><th style="width:10%">Pengelola</th><th style="width:10%">Merk / Model</th><th style="width:11%">No. Seri</th>
+      <th style="width:18%">Lokasi</th><th style="width:9%">Status</th>
     </tr></thead>
     <tbody>
       <?php foreach ($aset as $index => $unit): ?>
@@ -35,13 +35,14 @@
         <td><?= esc($unit['nomor_aset'] ?? '-') ?></td>
         <td><?= esc($unit['nama'] ?? '-') ?></td>
         <td><?= esc($unit['kategori'] ?? '-') ?></td>
+        <td><?= esc(\App\Config\IPSRS::labelPengelola($unit['unit_pengelola'] ?? null)) ?></td>
         <td><?= esc(trim(($unit['merk'] ?? '') . ' ' . ($unit['model'] ?? '')) ?: '-') ?></td>
         <td><?= esc($unit['no_seri'] ?? '-') ?></td>
         <td><?= esc(implode(' / ', array_filter([$unit['gedung'] ?? null, $unit['lantai'] ?? null, $unit['ruangan'] ?? null, $unit['unit'] ?? null])) ?: '-') ?></td>
         <td><?= esc($unit['status'] ?? '-') ?></td>
       </tr>
       <?php endforeach; ?>
-      <?php if (empty($aset)): ?><tr><td colspan="8" style="text-align:center">Belum ada unit aset.</td></tr><?php endif; ?>
+      <?php if (empty($aset)): ?><tr><td colspan="9" style="text-align:center">Belum ada unit aset.</td></tr><?php endif; ?>
     </tbody>
   </table>
 </body>

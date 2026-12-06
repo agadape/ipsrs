@@ -5,6 +5,7 @@ $exportQuery = http_build_query(array_filter([
   'period' => $period,
   'from' => $period === 'custom' ? ($periodInfo['start'] ?? null) : null,
   'to' => $period === 'custom' ? ($periodInfo['end'] ?? null) : null,
+  'pengelola' => ($pengelola ?? '') !== '' ? $pengelola : null,
 ], static fn($value) => $value !== null));
 ?>
 
@@ -19,7 +20,7 @@ $exportQuery = http_build_query(array_filter([
     <!-- Period Filter -->
     <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-md p-1">
     <?php foreach (['minggu' => 'Minggu ini', 'bulan' => 'Bulan ini', 'tahun' => 'Tahun ini'] as $val => $label): ?>
-    <a href="/ipsrs/laporan?period=<?= $val ?>"
+    <a href="/ipsrs/laporan?period=<?= $val ?><?= ($pengelola ?? '') !== '' ? '&amp;pengelola=' . esc($pengelola, 'url') : '' ?>"
        class="px-4 py-1.5 rounded-sm text-xs font-medium transition-colors
          <?= $period === $val ? 'bg-white text-slate-900 shadow-sm border border-slate-200' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100' ?>">
       <?= $label ?>
@@ -42,8 +43,17 @@ $exportQuery = http_build_query(array_filter([
       <label for="report-to" class="block text-xs font-semibold text-slate-600 mb-1">Sampai tanggal</label>
       <input id="report-to" name="to" type="date" required value="<?= esc($periodInfo['end'] ?? '') ?>" class="border border-slate-300 rounded-md px-3 py-2 text-sm">
     </div>
+    <div>
+      <label for="report-pengelola" class="block text-xs font-semibold text-slate-600 mb-1">Unit pengelola</label>
+      <select id="report-pengelola" name="pengelola" class="border border-slate-300 rounded-md px-3 py-2 text-sm bg-white">
+        <option value="">Semua pengelola</option>
+        <?php foreach (\App\Config\IPSRS::pilihanPengelola() as $kodeP => $labelP): ?>
+        <option value="<?= esc($kodeP) ?>" <?= ($pengelola ?? '') === $kodeP ? 'selected' : '' ?>><?= esc($labelP) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
     <button type="submit" class="bg-red-700 hover:bg-red-800 text-white text-sm font-semibold rounded-md px-4 py-2">Tampilkan</button>
-    <p class="text-xs text-slate-500">Pilih rentang bebas, termasuk bulan-bulan sebelumnya. Ekspor mengikuti rentang yang ditampilkan.</p>
+    <p class="text-xs text-slate-500">Pilih rentang bebas, termasuk bulan-bulan sebelumnya. Ekspor mengikuti rentang dan unit pengelola yang ditampilkan.</p>
   </form>
 
   <!-- Bottom row: Export actions -->
@@ -81,12 +91,12 @@ $exportQuery = http_build_query(array_filter([
 
     <div class="flex items-center bg-white border border-slate-200 rounded-md p-1 shadow-sm">
       <span class="text-[10px] font-semibold text-slate-500 px-3 uppercase tracking-wider border-r border-slate-200">Daftar Unit Aset</span>
-      <a href="/ipsrs/laporan/export-print-aset" target="_blank" class="px-3 py-1.5 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-sm">Cetak / Simpan PDF</a>
-      <a href="/ipsrs/laporan/export-excel-aset" class="px-3 py-1.5 hover:bg-emerald-50 text-emerald-700 text-xs font-medium rounded-sm">Excel</a>
+      <a href="/ipsrs/laporan/export-print-aset?<?= esc($exportQuery) ?>" target="_blank" class="px-3 py-1.5 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-sm">Cetak / Simpan PDF</a>
+      <a href="/ipsrs/laporan/export-excel-aset?<?= esc($exportQuery) ?>" class="px-3 py-1.5 hover:bg-emerald-50 text-emerald-700 text-xs font-medium rounded-sm">Excel</a>
     </div>
 
   </div><!-- /actions -->
-  <p class="text-xs text-slate-500 text-right">Daftar unit aset dan ringkasan stok adalah posisi saat ini, sehingga tidak mengikuti filter tanggal LK/PM.</p>
+  <p class="text-xs text-slate-500 text-right">Daftar unit aset dan ringkasan stok adalah posisi saat ini, sehingga tidak mengikuti filter tanggal LK/PM. Ringkasan stok tidak mengikuti filter unit pengelola.</p>
 </div><!-- /header -->
 
 <!-- Stats Grid -->
@@ -185,6 +195,7 @@ $exportQuery = http_build_query(array_filter([
           <th class="py-3 px-4 text-xs font-medium text-slate-500 uppercase tracking-wider">No. Order</th>
           <th class="py-3 px-4 text-xs font-medium text-slate-500 uppercase tracking-wider">Tanggal</th>
           <th class="py-3 px-4 text-xs font-medium text-slate-500 uppercase tracking-wider">Keluhan</th>
+          <th class="py-3 px-4 text-xs font-medium text-slate-500 uppercase tracking-wider">Pengelola</th>
           <th class="py-3 px-4 text-xs font-medium text-slate-500 uppercase tracking-wider">Status</th>
           <th class="py-3 px-4 text-xs font-medium text-slate-500 uppercase tracking-wider">Respon</th>
         </tr>
@@ -201,6 +212,7 @@ $exportQuery = http_build_query(array_filter([
           <td class="px-4 py-3 font-mono text-xs text-red-700 font-semibold"><?= esc($lk['no_order'] ?? '-') ?></td>
           <td class="px-4 py-3 text-slate-600"><?= tgl($lk['tanggal']) ?></td>
           <td class="px-4 py-3 text-slate-800 max-w-[220px] truncate"><?= esc($lk['keluhan'] ?? '-') ?></td>
+          <td class="px-4 py-3 text-slate-600 text-xs"><?= esc(\App\Config\IPSRS::labelPengelola($lk['unit_pengelola'] ?? null)) ?></td>
           <td class="px-4 py-3"><span class="<?= $sBadge ?>"><?= esc($s) ?></span></td>
           <td class="px-4 py-3 <?= $hasRt && $rt > 15 ? 'text-red-600 font-semibold' : 'text-slate-600' ?>">
             <?= $hasRt ? $rt.' mnt' : '-' ?>

@@ -3,9 +3,11 @@
 namespace App\Controllers;
 
 use App\Models\LKModel;
+use App\Models\LampiranLkModel;
 use App\Models\AsetSeriesModel;
 use App\Config\IPSRS;
 use App\Libraries\AsetLifecycle;
+use App\Libraries\FotoLaporan;
 
 class Portal extends BaseController
 {
@@ -36,6 +38,29 @@ class Portal extends BaseController
             return $v;
         }
 
+        $kunci = hash('sha256', 'lapor|' . $this->request->getIPAddress());
+        if (!service('throttler')->check($kunci, IPSRS::LAPOR_IP_MAX, IPSRS::LAPOR_WINDOW_SECONDS)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Terlalu banyak laporan dikirim dari jaringan ini. Tunggu beberapa menit lalu coba lagi, atau hubungi IPSRS.');
+        }
+
+        // Semua foto diperiksa sebelum apa pun disimpan.
+        $fotoStorage = new FotoLaporan();
+        $unggahan = array_filter(
+            $this->request->getFileMultiple('foto') ?? [],
+            static fn($file): bool => $file->getError() !== UPLOAD_ERR_NO_FILE
+        );
+        $fotoError = count($unggahan) > FotoLaporan::MAX_FOTO ? 'Foto maksimal ' . FotoLaporan::MAX_FOTO . ' buah.' : null;
+        foreach ($unggahan as $file) {
+            $fotoError ??= $file->isValid()
+                ? $fotoStorage->validate($file->getTempName())
+                : 'Foto gagal diunggah atau ukurannya melebihi batas 5 MB.';
+        }
+        if ($fotoError !== null) {
+            return redirect()->back()->withInput()->with('error', $fotoError . ' Laporan belum terkirim; pilih ulang fotonya.');
+        }
+
+        $fotoKeys = [];
         try {
             $data = $this->whitelist(['pelapor', 'unit_pelapor', 'keluhan', 'lokasi', 'id_aset_series']);
             $data['tanggal'] = date('Y-m-d');
@@ -56,10 +81,24 @@ class Portal extends BaseController
                 $data['nama_aset'] = $asset['nama_aset'];
             }
 
+            foreach ($unggahan as $file) {
+                $fotoKeys[] = $fotoStorage->store($file->getTempName());
+            }
+
             $db = \Config\Database::connect();
             $db->transBegin();
             $model = new LKModel();
             $lk = $model->createWithRetry($data, fn() => $model->nextNoOrder(), 'no_order');
+
+            $lampiranModel = new LampiranLkModel();
+            foreach ($fotoKeys as $i => $key) {
+                $lampiranModel->create([
+                    'urutan'      => $i + 1,
+                    'id_lk'       => $lk['id'],
+                    'storage_key' => $key,
+                    'ukuran'      => (int) filesize((string) $fotoStorage->resolve($key)),
+                ]);
+            }
 
             // Pelapor publik hanya menandai unit sedang ditangani; lokasi master aset tidak diubah dari teks bebas.
             if ($asset && AsetLifecycle::canSyncFromLk($asset['status'] ?? null)) {
@@ -77,6 +116,7 @@ class Portal extends BaseController
             if (isset($db) && $db->transDepth > 0) {
                 $db->transRollback();
             }
+            array_map([$fotoStorage, 'delete'], $fotoKeys);
             log_message('error', '[Portal::storeLapor] ' . $e->getMessage());
             return redirect()->back()->withInput()->with('error', 'Laporan gagal disimpan. Silakan coba lagi atau hubungi IPSRS.');
         }

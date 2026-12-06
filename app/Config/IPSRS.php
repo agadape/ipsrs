@@ -13,6 +13,10 @@ class IPSRS
     public const LOGIN_IP_MAX_ATTEMPTS = 20;
     public const LOGIN_WINDOW_SECONDS = 60;
 
+    // Batas kirim /lapor per alamat IP. Longgar karena pegawai rumah sakit dapat berbagi satu IP.
+    public const LAPOR_IP_MAX = 30;
+    public const LAPOR_WINDOW_SECONDS = 600;
+
     // ── SLA ───────────────────────────────────────────────────────────────
 
     /** Target response time dalam menit (SPO: ≤ 15 menit). */
@@ -43,6 +47,43 @@ class IPSRS
         'Prasarana',
         'Alat Non Medis',
     ];
+
+    // Label pengelola katalog aset. Hanya untuk penandaan dan filter, tidak mengubah hak akses atau alur kerja.
+    public const UNIT_PENGELOLA = [
+        'IPSRS' => 'IPSRS / Rumah Tangga',
+        'IT'    => 'IT',
+        'IPAM'  => 'IPAM (Medis)',
+    ];
+
+    /** Nilai filter untuk aset atau laporan yang belum punya label pengelola. */
+    public const PENGELOLA_KOSONG = 'BELUM';
+
+    public static function labelPengelola(?string $kode): string
+    {
+        return self::UNIT_PENGELOLA[$kode ?? ''] ?? 'Belum ditentukan';
+    }
+
+    /** @return array<string, string> pilihan filter, termasuk yang belum dilabeli */
+    public static function pilihanPengelola(): array
+    {
+        return self::UNIT_PENGELOLA + [self::PENGELOLA_KOSONG => 'Belum ditentukan'];
+    }
+
+    /** Nilai filter dari query string; '' bila kosong atau tidak dikenal. */
+    public static function filterPengelola(mixed $nilai): string
+    {
+        return is_string($nilai) && isset(self::pilihanPengelola()[$nilai]) ? $nilai : '';
+    }
+
+    public static function cocokPengelola(?string $kode, string $filter): bool
+    {
+        if ($filter === '') {
+            return true;
+        }
+        return isset(self::UNIT_PENGELOLA[$kode ?? ''])
+            ? $kode === $filter
+            : $filter === self::PENGELOLA_KOSONG;
+    }
 
     public const KONDISI_ASET = [
         'Baik',

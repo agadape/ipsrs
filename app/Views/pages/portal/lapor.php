@@ -164,7 +164,7 @@
 
     <!-- Form Card -->
     <div class="premium-card p-6 sm:p-8">
-        <form method="POST" action="/lapor" id="lapor-form" class="space-y-6" novalidate>
+        <form method="POST" action="/lapor" id="lapor-form" class="space-y-6" enctype="multipart/form-data" novalidate>
             <?= csrf_field() ?>
             <div id="form-errors" role="alert" tabindex="-1" class="hidden rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800"></div>
             <p class="text-xs text-slate-600">Kolom bertanda * wajib diisi.</p>
@@ -205,6 +205,17 @@
                 <textarea id="keluhan" name="keluhan" required class="input-field min-h-[120px] resize-y" placeholder="Jelaskan secara detail masalah yang terjadi agar teknisi dapat menyiapkan peralatan yang tepat..."><?= old('keluhan') ?></textarea>
             </div>
 
+            <div>
+                <div class="flex items-baseline justify-between mb-1.5">
+                    <label for="foto" class="!mb-0">Foto kerusakan (maksimal 3)</label>
+                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Opsional</span>
+                </div>
+                <input type="file" id="foto" name="foto[]" accept="image/*" multiple class="input-field text-sm">
+                <p class="text-xs text-slate-500 mt-2">Foto bagian yang rusak saja. Jangan memotret pasien, rekam medis, atau data pribadi.</p>
+                <p id="foto-pesan" role="status" class="hidden text-xs font-medium text-red-700 mt-2"></p>
+                <div id="foto-pratinjau" class="flex flex-wrap gap-3 mt-3"></div>
+            </div>
+
             <div class="pt-2">
                 <button type="submit" class="btn-tactile w-full py-3.5 rounded-xl flex justify-center items-center gap-2">
                     Kirim Laporan Kerusakan
@@ -221,8 +232,79 @@
   </div>
 
   <script>
+    // Foto diperkecil di HP sebelum dikirim agar hemat kuota; server tetap memeriksa ulang.
+    const fotoInput = document.getElementById('foto');
+    const fotoPesan = document.getElementById('foto-pesan');
+    const fotoPratinjau = document.getElementById('foto-pratinjau');
+    const FOTO_MAKS = 3, FOTO_SISI = 1600, FOTO_UKURAN = 5 * 1024 * 1024;
+    let fotoTerpilih = [], fotoDiproses = false;
+
+    function pesanFoto(teks) {
+        fotoPesan.textContent = teks;
+        fotoPesan.classList.toggle('hidden', !teks);
+    }
+    async function perkecilFoto(file) {
+        try {
+            const gambar = await createImageBitmap(file);
+            const skala = Math.min(1, FOTO_SISI / Math.max(gambar.width, gambar.height));
+            const kanvas = document.createElement('canvas');
+            kanvas.width = Math.max(1, Math.round(gambar.width * skala));
+            kanvas.height = Math.max(1, Math.round(gambar.height * skala));
+            const ctx = kanvas.getContext('2d');
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, kanvas.width, kanvas.height);
+            ctx.drawImage(gambar, 0, 0, kanvas.width, kanvas.height);
+            gambar.close();
+            const blob = await new Promise(selesai => kanvas.toBlob(selesai, 'image/jpeg', 0.85));
+            return blob ? new File([blob], 'foto.jpg', { type: 'image/jpeg' }) : file;
+        } catch (e) {
+            return file;
+        }
+    }
+    function tampilkanFoto() {
+        const isi = new DataTransfer();
+        fotoTerpilih.forEach(f => isi.items.add(f));
+        fotoInput.files = isi.files;
+        fotoPratinjau.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
+        fotoPratinjau.replaceChildren(...fotoTerpilih.map((f, i) => {
+            const kotak = document.createElement('div');
+            const img = document.createElement('img');
+            img.src = URL.createObjectURL(f);
+            img.alt = 'Foto ' + (i + 1);
+            img.className = 'h-24 w-24 object-cover rounded-lg border border-slate-200';
+            const hapus = document.createElement('button');
+            hapus.type = 'button';
+            hapus.textContent = 'Hapus foto ' + (i + 1);
+            hapus.className = 'block mt-1 text-xs font-medium text-red-700';
+            hapus.addEventListener('click', () => { fotoTerpilih.splice(i, 1); pesanFoto(''); tampilkanFoto(); });
+            kotak.append(img, hapus);
+            return kotak;
+        }));
+    }
+    fotoInput.addEventListener('change', async function () {
+        const baru = Array.from(fotoInput.files);
+        fotoDiproses = true;
+        pesanFoto('Menyiapkan foto...');
+        let pesan = '';
+        for (const file of baru) {
+            if (fotoTerpilih.length >= FOTO_MAKS) { pesan = 'Foto maksimal ' + FOTO_MAKS + ' buah.'; break; }
+            const siap = await perkecilFoto(file);
+            if (!['image/jpeg', 'image/png'].includes(siap.type)) { pesan = 'Foto harus berupa JPG atau PNG.'; continue; }
+            if (siap.size > FOTO_UKURAN) { pesan = 'Ukuran setiap foto maksimal 5 MB.'; continue; }
+            fotoTerpilih.push(siap);
+        }
+        tampilkanFoto();
+        pesanFoto(pesan);
+        fotoDiproses = false;
+    });
+
     const laporForm = document.getElementById('lapor-form');
     laporForm.addEventListener('submit', function (event) {
+        if (fotoDiproses) {
+            event.preventDefault();
+            pesanFoto('Foto masih disiapkan. Tunggu sebentar lalu kirim lagi.');
+            return;
+        }
         const required = ['pelapor', 'unit_pelapor', 'lokasi', 'keluhan'];
         const missing = required.map(id => document.getElementById(id)).filter(field => !field.value.trim());
         const alertBox = document.getElementById('form-errors');

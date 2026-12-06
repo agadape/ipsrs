@@ -67,6 +67,18 @@ function old_val(array $a, string $key, string $default = ""): string {
         </select>
       </div>
 
+      <!-- Unit Pengelola -->
+      <div>
+        <label for="unit_pengelola" class="block text-xs font-semibold text-slate-600 mb-2 uppercase tracking-wider">Unit Pengelola <span class="text-red-500">*</span></label>
+        <select id="unit_pengelola" name="unit_pengelola" required
+                class="w-full px-4 py-3 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-red-600 shadow-sm transition-colors appearance-none">
+          <option value="">-- Pilih Unit Pengelola --</option>
+          <?php foreach (\App\Config\IPSRS::UNIT_PENGELOLA as $kode => $label): ?>
+          <option value="<?= esc($kode) ?>" <?= old_val($a, "unit_pengelola") === $kode ? "selected" : "" ?>><?= esc($label) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+
       <!-- Keterangan -->
       <div class="md:col-span-2">
         <label class="block text-xs font-semibold text-slate-600 mb-2 uppercase tracking-wider">Keterangan (Opsional)</label>

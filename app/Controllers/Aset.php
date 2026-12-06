@@ -23,11 +23,15 @@ class Aset extends BaseController
         $search = $this->request->getGet('q') ?? '';
         $jenis  = $this->request->getGet('jenis') ?? '';
         $status = $this->request->getGet('status') ?? '';
+        $pengelola = IPSRS::filterPengelola($this->request->getGet('pengelola'));
 
         if ($search) {
             $aset = array_filter($aset, fn($a) =>
-                stripos($a['nama'], $search) !== false || stripos($a['id'], $search) !== false);
+                stripos($a['nama'], $search) !== false
+                || stripos($a['id'], $search) !== false
+                || stripos(IPSRS::labelPengelola($a['unit_pengelola'] ?? null), $search) !== false);
         }
+        $aset = array_filter($aset, fn($a) => IPSRS::cocokPengelola($a['unit_pengelola'] ?? null, $pengelola));
         if ($jenis)  { $aset = array_filter($aset, fn($a) => $a['jenis'] === $jenis); }
         if ($status) { 
             $db = \Config\Database::connect();
@@ -48,6 +52,7 @@ class Aset extends BaseController
             'search' => $search,
             'jenis'  => $jenis,
             'status' => $status,
+            'pengelola' => $pengelola,
         ]);
     }
 
@@ -222,13 +227,14 @@ class Aset extends BaseController
             'nama'     => 'required',
             'jenis'    => 'required|in_list[' . implode(',', IPSRS::JENIS_ASET) . ']',
             'kategori' => 'required',
+            'unit_pengelola' => 'required|in_list[' . implode(',', array_keys(IPSRS::UNIT_PENGELOLA)) . ']',
             
         ], 'Mohon lengkapi seluruh data aset yang wajib diisi.');
         if ($v !== true) return $v;
 
         try {
             $data = $this->whitelist([
-                'nama', 'jenis', 'kategori', 'keterangan',
+                'nama', 'jenis', 'kategori', 'unit_pengelola', 'keterangan',
             ]);
 
             $data['id'] = sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
@@ -263,13 +269,14 @@ class Aset extends BaseController
             'nama'     => 'required',
             'jenis'    => 'required|in_list[' . implode(',', IPSRS::JENIS_ASET) . ']',
             'kategori' => 'required',
+            'unit_pengelola' => 'required|in_list[' . implode(',', array_keys(IPSRS::UNIT_PENGELOLA)) . ']',
             
         ], 'Mohon lengkapi data aset yang wajib diisi.');
         if ($v !== true) return $v;
 
         try {
             $data = $this->whitelist([
-                'nama', 'jenis', 'kategori', 'keterangan',
+                'nama', 'jenis', 'kategori', 'unit_pengelola', 'keterangan',
             ]);
             $this->model->update($id, $data);
             return redirect()->to('/ipsrs/aset/' . $id)->with('success', 'Aset berhasil diperbarui');

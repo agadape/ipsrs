@@ -55,6 +55,7 @@ $routes->group('ipsrs', ['filter' => 'auth'], function ($routes) {
     $routes->post('lk/baru',    'LK::store');
     $routes->post('lk/claim/(:segment)',        'LK::claim/$1');
     $routes->post('lk/(:segment)/delete',       'LK::delete/$1');
+    $routes->get('lk/(:segment)/foto/(:segment)', 'LK::foto/$1/$2');
     $routes->get('lk/(:segment)',               'LK::show/$1');
     $routes->post('lk/(:segment)/detail',       'LK::updateDetail/$1');
     $routes->post('lk/(:segment)/status',       'LK::updateStatus/$1');

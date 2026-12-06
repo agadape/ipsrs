@@ -58,11 +58,20 @@ $viewerContext = match ($viewerRole) {
         <?php endforeach; ?>
       </select>
     </div>
+    <div class="min-w-[160px]">
+      <label for="lk-pengelola" class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">Unit Pengelola</label>
+      <select id="lk-pengelola" name="pengelola" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-red-600 focus:border-red-600 transition-colors shadow-sm">
+        <option value="">Semua Pengelola</option>
+        <?php foreach (\App\Config\IPSRS::pilihanPengelola() as $kodeP => $labelP): ?>
+        <option value="<?= esc($kodeP) ?>" <?= ($pengelola ?? '') === $kodeP ? 'selected' : '' ?>><?= esc($labelP) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
     <button type="submit"
             class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-md shadow-sm transition-colors">
       Filter
     </button>
-    <?php if (!empty($search) || !empty($status) || !empty($kode)): ?>
+    <?php if (!empty($search) || !empty($status) || !empty($kode) || !empty($pengelola)): ?>
     <a href="/ipsrs/lk" class="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors">Reset</a>
     <?php endif; ?>
   </form>
@@ -94,6 +103,7 @@ $viewerContext = match ($viewerRole) {
           <th class="py-3 px-5 text-xs font-medium text-slate-500 uppercase tracking-wider">Keluhan</th>
           <th class="py-3 px-5 text-xs font-medium text-slate-500 uppercase tracking-wider">Pelapor / Unit</th>
           <th class="py-3 px-5 text-xs font-medium text-slate-500 uppercase tracking-wider">Lokasi</th>
+          <th class="py-3 px-5 text-xs font-medium text-slate-500 uppercase tracking-wider">Pengelola</th>
           <th class="py-3 px-5 text-xs font-medium text-slate-500 uppercase tracking-wider">Status</th>
           <th class="py-3 px-5 text-xs font-medium text-slate-500 uppercase tracking-wider">Respon</th>
           <th class="py-3 px-5 text-xs font-medium text-slate-500 uppercase tracking-wider text-right">Aksi</th>
@@ -121,6 +131,7 @@ $viewerContext = match ($viewerRole) {
             <p class="text-xs text-slate-400"><?= esc($item['unit_pelapor'] ?? '') ?></p>
           </td>
           <td class="py-3 px-5 text-sm text-slate-600"><?= esc($item['lokasi'] ?? '-') ?></td>
+          <td class="py-3 px-5 text-xs font-medium <?= empty($item['unit_pengelola']) ? 'text-slate-400 italic' : 'text-slate-700' ?>"><?= esc(\App\Config\IPSRS::labelPengelola($item['unit_pengelola'] ?? null)) ?></td>
           <td class="py-3 px-5"><span class="<?= $sBadge ?>"><?= esc($s) ?></span></td>
           <td class="py-3 px-5 text-sm <?= $rtClass ?>"><?= $rt > 0 ? $rt.' mnt' : '-' ?></td>
           <td class="py-3 px-5 text-right">

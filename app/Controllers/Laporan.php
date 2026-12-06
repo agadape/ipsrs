@@ -23,11 +23,39 @@ class Laporan extends BaseController
             || (!is_null($to) && !is_string($to))) {
             throw new InvalidArgumentException('Parameter periode tidak valid.');
         }
-        return ReportPeriod::fromSelection(
+        $info = ReportPeriod::fromSelection(
             $period,
             $from,
             $to
         );
+        // Judul layar, cetak, dan Excel harus menyebut filter yang sedang dipakai.
+        $pengelola = $this->pengelolaFilter();
+        if ($pengelola !== '') {
+            $info['label'] .= ' · Unit Pengelola: ' . IPSRS::pilihanPengelola()[$pengelola];
+        }
+        return $info;
+    }
+
+    private function pengelolaFilter(): string
+    {
+        return IPSRS::filterPengelola($this->request->getGet('pengelola'));
+    }
+
+    /**
+     * Saring baris yang menunjuk unit aset lewat $kolomUnit. Baris tanpa unit dihitung "Belum ditentukan".
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function saringPengelola(array $rows, string $kolomUnit): array
+    {
+        $filter = $this->pengelolaFilter();
+        $peta = (new AsetSeriesModel())->pengelolaPerUnit();
+        foreach ($rows as &$row) {
+            $row['unit_pengelola'] = $peta[(string) ($row[$kolomUnit] ?? '')] ?? null;
+        }
+        unset($row);
+        return array_values(array_filter($rows, fn($row) => IPSRS::cocokPengelola($row['unit_pengelola'], $filter)));
     }
 
     private function invalidPeriod(InvalidArgumentException $error)
@@ -46,7 +74,8 @@ class Laporan extends BaseController
         $allJadwal = $jadwalModel->getAll();
 
         $period = $periodInfo['key'];
-        $filteredLK = ReportPeriod::filterRows($allLK, 'tanggal', $periodInfo);
+        $filteredLK = $this->saringPengelola(ReportPeriod::filterRows($allLK, 'tanggal', $periodInfo), 'id_aset_series');
+        $pengelola = $this->pengelolaFilter();
 
         $totalLK   = count($filteredLK);
         $selesai   = count(array_filter($filteredLK, fn($l) => $l['status'] === IPSRS::STATUS_LK[6]));
@@ -64,7 +93,8 @@ class Laporan extends BaseController
         $stokMenipis = count(array_filter($allStok, fn($s) =>
             $s['stok_tersedia'] > 0 && $s['stok_tersedia'] <= $s['minimum_stok']));
 
-        $jadwalPeriode = ReportPeriod::filterRows($allJadwal, 'tanggal', $periodInfo);
+        // jadwal_preventif.id_aset menunjuk unit (aset_series), bukan katalog.
+        $jadwalPeriode = $this->saringPengelola(ReportPeriod::filterRows($allJadwal, 'tanggal', $periodInfo), 'id_aset');
         $jadwalSelesai = count(array_filter($jadwalPeriode, fn($j) => $j['status'] === IPSRS::STATUS_JADWAL[1]));
         $jadwalTotal   = count($jadwalPeriode);
         $pmPct         = $jadwalTotal > 0 ? round($jadwalSelesai / $jadwalTotal * 100) : 0;
@@ -75,7 +105,7 @@ class Laporan extends BaseController
         }
 
         return compact(
-            'period', 'periodInfo', 'filteredLK', 'allStok', 'allJadwal',
+            'period', 'periodInfo', 'pengelola', 'filteredLK', 'allStok', 'allJadwal',
             'totalLK', 'selesai', 'aktif', 'slaPct', 'avgRespon',
             'stokHabis', 'stokMenipis', 'jadwalSelesai', 'jadwalTotal', 'pmPct',
             'kodeGroups'
@@ -85,7 +115,10 @@ class Laporan extends BaseController
     /** @return array{period: string, periodInfo: array<string, string>, filtered: array<int, array<string, mixed>>, dataLKP: array<int, array<string, mixed>>} */
     private function getPreventiveData(array $periodInfo): array
     {
-        $filtered = ReportPeriod::filterRows((new \App\Models\LkpModel())->getAll(), 'tanggal_pemeriksaan', $periodInfo);
+        $filtered = $this->saringPengelola(
+            ReportPeriod::filterRows((new \App\Models\LkpModel())->getAll(), 'tanggal_pemeriksaan', $periodInfo),
+            'id_aset_series'
+        );
 
         $seriesModel = new \App\Models\AsetSeriesModel();
         $asetModel = new \App\Models\AsetModel();
@@ -390,31 +423,39 @@ class Laporan extends BaseController
         exit();
     }
 
+    /** @return array<int, array<string, mixed>> */
+    private function asetUntukEkspor(): array
+    {
+        $aset = (new AsetSeriesModel())->getAllWithParent();
+        $pengelola = $this->pengelolaFilter();
+        return array_values(array_filter($aset, fn($a) => IPSRS::cocokPengelola($a['unit_pengelola'] ?? null, $pengelola)));
+    }
+
     public function exportPrintAset()
     {
         return view('pages/laporan/print_aset', [
-            'aset' => (new AsetSeriesModel())->getAllWithParent(),
+            'aset' => $this->asetUntukEkspor(),
             'exportedAt' => date('d/m/Y H:i'),
         ]);
     }
 
     public function exportExcelAset()
     {
-        $aset = (new AsetSeriesModel())->getAllWithParent();
+        $aset = $this->asetUntukEkspor();
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Daftar Unit Aset');
         $sheet->setCellValue('A1', 'DAFTAR UNIT ASET - RSUD KOTA YOGYAKARTA');
-        $sheet->mergeCells('A1:J1');
+        $sheet->mergeCells('A1:K1');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $sheet->setCellValue('A2', 'Posisi saat ekspor: ' . date('d/m/Y H:i'));
-        $sheet->mergeCells('A2:J2');
+        $sheet->mergeCells('A2:K2');
 
-        $headers = ['No', 'No. Inventaris', 'Nama Aset', 'Kategori', 'Jenis', 'Merk', 'Model', 'No. Seri', 'Lokasi', 'Status'];
+        $headers = ['No', 'No. Inventaris', 'Nama Aset', 'Kategori', 'Jenis', 'Unit Pengelola', 'Merk', 'Model', 'No. Seri', 'Lokasi', 'Status'];
         foreach ($headers as $index => $header) {
             $sheet->setCellValue([$index + 1, 4], $header);
         }
-        $sheet->getStyle('A4:J4')->applyFromArray([
+        $sheet->getStyle('A4:K4')->applyFromArray([
             'font' => ['bold' => true],
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
                 'startColor' => ['argb' => 'FFE5E7EB']],
@@ -426,7 +467,7 @@ class Laporan extends BaseController
             $sheet->setCellValue('A' . $row, $index + 1);
             $values = [
                 $unit['nomor_aset'] ?? '-', $unit['nama'] ?? '-', $unit['kategori'] ?? '-',
-                $unit['jenis'] ?? '-', $unit['merk'] ?? '-', $unit['model'] ?? '-',
+                $unit['jenis'] ?? '-', IPSRS::labelPengelola($unit['unit_pengelola'] ?? null), $unit['merk'] ?? '-', $unit['model'] ?? '-',
                 $unit['no_seri'] ?? '-',
                 implode(' / ', array_filter([$unit['gedung'] ?? null, $unit['lantai'] ?? null,
                     $unit['ruangan'] ?? null, $unit['unit'] ?? null])) ?: '-',
@@ -438,16 +479,16 @@ class Laporan extends BaseController
         }
         $lastRow = max(4, count($aset) + 4);
         if ($lastRow > 4) {
-            $sheet->getStyle('A5:J' . $lastRow)->applyFromArray([
+            $sheet->getStyle('A5:K' . $lastRow)->applyFromArray([
                 'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]],
                 'alignment' => ['vertical' => 'top', 'wrapText' => true],
             ]);
         }
-        foreach (['A'=>6, 'B'=>20, 'C'=>28, 'D'=>18, 'E'=>18, 'F'=>18, 'G'=>18, 'H'=>20, 'I'=>35, 'J'=>18] as $column => $width) {
+        foreach (['A'=>6, 'B'=>20, 'C'=>28, 'D'=>18, 'E'=>18, 'F'=>22, 'G'=>18, 'H'=>18, 'I'=>20, 'J'=>35, 'K'=>18] as $column => $width) {
             $sheet->getColumnDimension($column)->setWidth($width);
         }
         $sheet->freezePane('A5');
-        $sheet->setAutoFilter('A4:J' . $lastRow);
+        $sheet->setAutoFilter('A4:K' . $lastRow);
 
         ob_start();
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');

@@ -18,11 +18,13 @@ final class PublicReportLifecycleHttpTest extends CIUnitTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        service('cache')->clean();
+        \Config\Services::resetSingle('throttler');
         foreach (['laporan_kerusakan', 'aset_series', 'master_lokasi', 'aset'] as $table) {
             $this->db->query('DROP TABLE IF EXISTS ' . $this->db->getPrefix() . $table);
         }
         $p = $this->db->getPrefix();
-        $this->db->query("CREATE TABLE {$p}aset (id TEXT PRIMARY KEY, nama TEXT, jenis TEXT, kategori TEXT)");
+        $this->db->query("CREATE TABLE {$p}aset (id TEXT PRIMARY KEY, nama TEXT, jenis TEXT, kategori TEXT, unit_pengelola TEXT)");
         $this->db->query("CREATE TABLE {$p}master_lokasi (id TEXT PRIMARY KEY, gedung TEXT, lantai TEXT, nama_ruangan TEXT, nama_unit TEXT)");
         $this->db->query("CREATE TABLE {$p}aset_series (id TEXT PRIMARY KEY, id_aset TEXT, id_lokasi TEXT, nomor_aset TEXT, lokasi TEXT, status TEXT)");
         $this->db->query("CREATE TABLE {$p}laporan_kerusakan (id TEXT PRIMARY KEY, no_order TEXT UNIQUE, tanggal TEXT, jam_laporan TEXT, keluhan TEXT, kode TEXT, pelapor TEXT, unit_pelapor TEXT, lokasi TEXT, id_aset_series TEXT, nama_aset TEXT, teknisi TEXT, status TEXT, created_at TEXT)");
@@ -77,6 +79,15 @@ final class PublicReportLifecycleHttpTest extends CIUnitTestCase
 
         $this->assertSame(0, $this->db->table('laporan_kerusakan')->countAllResults());
         $this->assertSame('Dihapuskan', $this->series('dihapus')['status']);
+    }
+
+    public function testReportsFromOneAddressAreRateLimited(): void
+    {
+        for ($i = 0; $i < \App\Config\IPSRS::LAPOR_IP_MAX + 2; $i++) {
+            $this->lapor('');
+        }
+
+        $this->assertSame(\App\Config\IPSRS::LAPOR_IP_MAX, $this->db->table('laporan_kerusakan')->countAllResults());
     }
 
     public function testDisposedUnitIsNotOfferedOnTheForm(): void

@@ -5,9 +5,11 @@ namespace App\Controllers;
 use App\Config\IPSRS;
 use App\Libraries\AccessPolicy;
 use App\Libraries\AsetLifecycle;
+use App\Libraries\FotoLaporan;
 use App\Libraries\SignatureEvidence;
 use App\Models\LKModel;
 use App\Models\AsetModel;
+use App\Models\LampiranLkModel;
 use App\Models\StokModel;
 
 class LK extends BaseController
@@ -25,6 +27,15 @@ class LK extends BaseController
         $search = $this->request->getGet('q') ?? '';
         $status = $this->request->getGet('status') ?? '';
         $kode   = $this->request->getGet('kode') ?? '';
+        $pengelola = IPSRS::filterPengelola($this->request->getGet('pengelola'));
+
+        // Label pengelola mengikuti aset terkait; laporan tanpa aset tetap "Belum ditentukan".
+        $peta = (new \App\Models\AsetSeriesModel())->pengelolaPerUnit();
+        foreach ($lk as &$row) {
+            $row['unit_pengelola'] = $peta[(string) ($row['id_aset_series'] ?? '')] ?? null;
+        }
+        unset($row);
+        $lk = array_filter($lk, fn($l) => IPSRS::cocokPengelola($l['unit_pengelola'], $pengelola));
 
         if ($search) {
             $lk = array_filter($lk, fn($l) =>
@@ -45,6 +56,7 @@ class LK extends BaseController
             'search'        => $search,
             'status'        => $status,
             'kode'          => $kode,
+            'pengelola'     => $pengelola,
             'kodeKerusakan' => (new \App\Models\KodeKerusakanModel())->getAll(),
         ]);
     }
@@ -57,7 +69,12 @@ class LK extends BaseController
             return redirect()->to('/ipsrs/lk')->with('error', 'LK tidak ditemukan.');
         }
 
+        $unit = !empty($lk['id_aset_series']) ? (new \App\Models\AsetSeriesModel())->getById($lk['id_aset_series']) : null;
+        $katalog = $unit ? (new AsetModel())->getById((string) $unit['id_aset']) : null;
+
         return $this->render('pages/lk/show', compact('lk') + [
+            'unitPengelola' => $katalog['unit_pengelola'] ?? null,
+            'foto'         => (new LampiranLkModel())->getByLk($id),
             'sukuCadang'   => $this->model->getSukuCadang($id),
             'stokTersedia' => (new StokModel())->getAll(),
             'vendorDetail' => $this->model->getVendor($id),
@@ -66,6 +83,27 @@ class LK extends BaseController
             'kodeKerusakan'=> (new \App\Models\KodeKerusakanModel())->getAll(),
             'teknisiList'  => (new \App\Models\PenggunaModel())->getByRole('Teknisi'),
         ]);
+    }
+
+    /** Foto pelapor; hanya untuk pengguna yang boleh melihat LK-nya. */
+    public function foto(string $id, string $idFoto)
+    {
+        $lk = $this->model->getById($id);
+        if (!$lk || !AccessPolicy::canViewLk($lk, session('user_role'), session('user_name'))) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+        $lampiran = (new LampiranLkModel())->findForLk($idFoto, $id);
+        $path = $lampiran ? (new FotoLaporan())->resolve((string) $lampiran['storage_key']) : null;
+        if ($path === null) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        return $this->response
+            ->setContentType('image/jpeg', '')
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->setHeader('Content-Disposition', 'inline; filename="foto-laporan.jpg"')
+            ->setHeader('Cache-Control', 'private, no-store')
+            ->setBody((string) file_get_contents($path));
     }
 
     public function create(): string
@@ -185,12 +223,17 @@ class LK extends BaseController
                     'petugas'     => session('user_name') ?? 'Sistem',
                 ]);
             }
+            $lampiranModel = new LampiranLkModel();
+            $fotoKeys = array_column($lampiranModel->getByLk($id), 'storage_key');
+            $lampiranModel->deleteByLk($id);
             $this->model->delete($id);
             $this->recomputeSeriesStatus($lk['id_aset_series'] ?? null);
             if ($db->transStatus() === false) {
                 throw new \RuntimeException('Penghapusan LK tidak dapat diselesaikan.');
             }
             $db->transCommit();
+            // File dihapus setelah data pasti tersimpan, supaya kegagalan transaksi tidak menghilangkan foto.
+            array_map([new FotoLaporan(), 'delete'], $fotoKeys);
             return redirect()->to('/ipsrs/lk')->with('success', 'Laporan kerusakan berhasil dihapus dan stok terkait dikembalikan');
         } catch (\Throwable $e) {
             $db->transRollback();

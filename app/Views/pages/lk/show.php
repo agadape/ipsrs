@@ -99,6 +99,23 @@ $prosesLabels = ['I' => 'Proses I â€” Perbaikan Langsung', 'II' => 'Proses II â€
       <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Keluhan</p>
       <p class="text-sm text-slate-800 leading-relaxed font-medium bg-slate-50 p-3 rounded-md border border-slate-100"><?= esc($lk['keluhan'] ?? '-') ?></p>
     </div>
+    <?php if (!empty($foto)): ?>
+    <div class="col-span-2 md:col-span-3">
+      <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Foto dari Pelapor</p>
+      <div class="flex flex-wrap gap-3">
+        <?php foreach ($foto as $i => $f): ?>
+        <?php $fotoUrl = '/ipsrs/lk/' . esc($id, 'url') . '/foto/' . esc($f['id'], 'url'); ?>
+        <a href="<?= $fotoUrl ?>" target="_blank" rel="noopener" class="block rounded-md border border-slate-200 overflow-hidden hover:border-red-300 transition-colors">
+          <img src="<?= $fotoUrl ?>" alt="Foto kerusakan <?= $i + 1 ?> dari pelapor" loading="lazy" class="h-40 w-40 object-cover">
+        </a>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <?php endif; ?>
+    <div>
+      <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Unit Pengelola</p>
+      <p class="text-sm font-medium text-slate-800"><?= esc(\App\Config\IPSRS::labelPengelola($unitPengelola ?? null)) ?></p>
+    </div>
     <?php if (!empty($lk['id_aset_series']) || !empty($lk['nama_aset'])): ?>
     <div>
       <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Aset Terkait</p>

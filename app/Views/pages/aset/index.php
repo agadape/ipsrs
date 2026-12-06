@@ -23,6 +23,7 @@ $isAdmin = strtolower((string) (session('user_role') ?? '')) === 'admin';
 <!-- Filter Bar -->
 <div class="card p-4 mb-6">
   <form method="GET" action="/ipsrs/aset" class="flex flex-wrap gap-4 items-end">
+    <input type="hidden" name="pengelola" value="<?= esc($pengelola ?? '') ?>">
     <div class="flex-1 min-w-[200px]">
       <label class="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">Cari Aset</label>
       <div class="relative">
@@ -61,6 +62,15 @@ $isAdmin = strtolower((string) (session('user_role') ?? '')) === 'admin';
     </div>
   </form>
   
+  <!-- Filter Unit Pengelola: pencarian dan filter lain tetap dipakai -->
+  <div class="flex items-center gap-2 mt-4 pt-4 border-t border-slate-100 overflow-x-auto">
+    <span class="text-xs font-semibold text-slate-600 uppercase tracking-wider whitespace-nowrap">Unit Pengelola</span>
+    <?php foreach (['' => 'Semua'] + \App\Config\IPSRS::pilihanPengelola() as $kode => $label): ?>
+    <?php $href = '/ipsrs/aset?' . http_build_query(array_filter(['q' => $search ?? '', 'jenis' => $jenis ?? '', 'status' => $status ?? '', 'pengelola' => $kode])); ?>
+    <a href="<?= esc($href) ?>" class="px-3 py-1.5 text-sm font-medium rounded-md whitespace-nowrap <?= ($pengelola ?? '') === $kode ? 'bg-red-700 text-white' : 'text-slate-600 border border-slate-200 hover:bg-slate-50' ?>"><?= esc($label) ?></a>
+    <?php endforeach; ?>
+  </div>
+
   <!-- Quick Tabs -->
   <div class="flex gap-2 mt-4 pt-4 border-t border-slate-100 overflow-x-auto">
     <a href="/ipsrs/aset" class="px-3 py-1.5 text-sm font-medium rounded-md <?= empty($status) ? 'bg-red-50 text-red-700' : 'text-slate-600 hover:bg-slate-50' ?>">Semua Aset</a>
@@ -93,6 +103,7 @@ $isAdmin = strtolower((string) (session('user_role') ?? '')) === 'admin';
           <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider min-w-[200px]">Nama Master Aset</th>
           <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Kategori</th>
           <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Jenis</th>
+          <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Pengelola</th>
           <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider min-w-[150px]">Unit & Status</th>
           <th class="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">Aksi</th>
         </tr>
@@ -127,6 +138,7 @@ $isAdmin = strtolower((string) (session('user_role') ?? '')) === 'admin';
           </td>
           <td class="px-4 py-3.5 text-slate-600 font-medium text-xs"><?= esc($a['kategori'] ?? '-') ?></td>
           <td class="px-4 py-3.5 whitespace-nowrap"><span class="<?= $jnBadge ?>"><?= esc($jn ?: '-') ?></span></td>
+          <td class="px-4 py-3.5 whitespace-nowrap text-xs font-medium <?= empty($a['unit_pengelola']) ? 'text-slate-400 italic' : 'text-slate-700' ?>"><?= esc(\App\Config\IPSRS::labelPengelola($a['unit_pengelola'] ?? null)) ?></td>
           <td class="px-4 py-3.5 align-top">
             <div class="text-sm font-semibold text-slate-800 mb-1.5 flex items-baseline gap-1">
               <?= $unitCount ?> <span class="text-[11px] font-medium text-slate-500 uppercase tracking-wide">unit</span>

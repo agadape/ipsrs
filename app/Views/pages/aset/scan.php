@@ -65,6 +65,10 @@
         </div>
       </div>
       <div class="col-span-2 bg-slate-50 rounded-lg p-3 border border-slate-200/60">
+        <p class="badge-label">Unit Pengelola</p>
+        <p class="data-value"><?= esc(\App\Config\IPSRS::labelPengelola($aset['unit_pengelola'] ?? null)) ?></p>
+      </div>
+      <div class="col-span-2 bg-slate-50 rounded-lg p-3 border border-slate-200/60">
         <p class="badge-label">Lokasi Saat Ini (Sistem)</p>
         <p class="data-value"><?= esc(lokasi_label($series['unit'] ?? null, $series['ruangan'] ?? null)) ?></p>
       </div>
