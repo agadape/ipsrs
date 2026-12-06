@@ -207,13 +207,20 @@
 
             <div>
                 <div class="flex items-baseline justify-between mb-1.5">
-                    <label for="foto" class="!mb-0">Foto kerusakan (maksimal 3)</label>
+                    <span id="foto-label" class="text-[0.8125rem] font-semibold text-slate-600">Foto kerusakan</span>
                     <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Opsional</span>
                 </div>
-                <input type="file" id="foto" name="foto[]" accept="image/*" multiple class="input-field text-sm">
-                <p class="text-xs text-slate-500 mt-2">Foto bagian yang rusak saja. Jangan memotret pasien, rekam medis, atau data pribadi.</p>
+                <input type="file" id="foto" name="foto[]" accept="image/*" multiple class="sr-only" aria-labelledby="foto-label">
+                <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
+                    <div id="foto-pratinjau" class="grid grid-cols-3 gap-3"></div>
+                    <label for="foto" id="foto-tombol" class="!mb-0 mt-0 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold !text-slate-700 shadow-sm transition-colors hover:border-red-300 hover:bg-red-50">
+                        <svg class="h-5 w-5 text-red-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+                        <span id="foto-tombol-teks">Ambil atau pilih foto</span>
+                    </label>
+                    <p id="foto-hitung" class="mt-2 text-center text-xs text-slate-500">0 dari 3 foto</p>
+                </div>
+                <p class="text-xs text-slate-500 mt-2">Foto bagian yang rusak saja, maksimal 3. Jangan memotret pasien, rekam medis, atau data pribadi.</p>
                 <p id="foto-pesan" role="status" class="hidden text-xs font-medium text-red-700 mt-2"></p>
-                <div id="foto-pratinjau" class="flex flex-wrap gap-3 mt-3"></div>
             </div>
 
             <div class="pt-2">
@@ -261,6 +268,9 @@
             return file;
         }
     }
+    const fotoTombol = document.getElementById('foto-tombol');
+    const fotoTombolTeks = document.getElementById('foto-tombol-teks');
+    const fotoHitung = document.getElementById('foto-hitung');
     function tampilkanFoto() {
         const isi = new DataTransfer();
         fotoTerpilih.forEach(f => isi.items.add(f));
@@ -268,18 +278,26 @@
         fotoPratinjau.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
         fotoPratinjau.replaceChildren(...fotoTerpilih.map((f, i) => {
             const kotak = document.createElement('div');
+            kotak.className = 'relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-white';
             const img = document.createElement('img');
             img.src = URL.createObjectURL(f);
             img.alt = 'Foto ' + (i + 1);
-            img.className = 'h-24 w-24 object-cover rounded-lg border border-slate-200';
+            img.className = 'h-full w-full object-cover';
             const hapus = document.createElement('button');
             hapus.type = 'button';
-            hapus.textContent = 'Hapus foto ' + (i + 1);
-            hapus.className = 'block mt-1 text-xs font-medium text-red-700';
+            hapus.setAttribute('aria-label', 'Hapus foto ' + (i + 1));
+            hapus.className = 'absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/75 text-white hover:bg-red-700';
+            hapus.innerHTML = '<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
             hapus.addEventListener('click', () => { fotoTerpilih.splice(i, 1); pesanFoto(''); tampilkanFoto(); });
             kotak.append(img, hapus);
             return kotak;
         }));
+        const penuh = fotoTerpilih.length >= FOTO_MAKS;
+        fotoPratinjau.classList.toggle('mb-3', fotoTerpilih.length > 0);
+        fotoInput.disabled = penuh;
+        fotoTombol.classList.toggle('hidden', penuh);
+        fotoTombolTeks.textContent = fotoTerpilih.length ? 'Tambah foto' : 'Ambil atau pilih foto';
+        fotoHitung.textContent = fotoTerpilih.length + ' dari ' + FOTO_MAKS + ' foto' + (penuh ? ' (sudah maksimal)' : '');
     }
     fotoInput.addEventListener('change', async function () {
         const baru = Array.from(fotoInput.files);
@@ -293,13 +311,14 @@
             if (siap.size > FOTO_UKURAN) { pesan = 'Ukuran setiap foto maksimal 5 MB.'; continue; }
             fotoTerpilih.push(siap);
         }
+        fotoDiproses = false;
         tampilkanFoto();
         pesanFoto(pesan);
-        fotoDiproses = false;
     });
 
     const laporForm = document.getElementById('lapor-form');
     laporForm.addEventListener('submit', function (event) {
+        fotoInput.disabled = false; // input yang dinonaktifkan tidak ikut terkirim
         if (fotoDiproses) {
             event.preventDefault();
             pesanFoto('Foto masih disiapkan. Tunggu sebentar lalu kirim lagi.');

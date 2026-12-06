@@ -99,23 +99,6 @@ $prosesLabels = ['I' => 'Proses I â€” Perbaikan Langsung', 'II' => 'Proses II â€
       <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Keluhan</p>
       <p class="text-sm text-slate-800 leading-relaxed font-medium bg-slate-50 p-3 rounded-md border border-slate-100"><?= esc($lk['keluhan'] ?? '-') ?></p>
     </div>
-    <?php if (!empty($foto)): ?>
-    <div class="col-span-2 md:col-span-3">
-      <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Foto dari Pelapor</p>
-      <div class="flex flex-wrap gap-3">
-        <?php foreach ($foto as $i => $f): ?>
-        <?php $fotoUrl = '/ipsrs/lk/' . esc($id, 'url') . '/foto/' . esc($f['id'], 'url'); ?>
-        <a href="<?= $fotoUrl ?>" target="_blank" rel="noopener" class="block rounded-md border border-slate-200 overflow-hidden hover:border-red-300 transition-colors">
-          <img src="<?= $fotoUrl ?>" alt="Foto kerusakan <?= $i + 1 ?> dari pelapor" loading="lazy" class="h-40 w-40 object-cover">
-        </a>
-        <?php endforeach; ?>
-      </div>
-    </div>
-    <?php endif; ?>
-    <div>
-      <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Unit Pengelola</p>
-      <p class="text-sm font-medium text-slate-800"><?= esc(\App\Config\IPSRS::labelPengelola($unitPengelola ?? null)) ?></p>
-    </div>
     <?php if (!empty($lk['id_aset_series']) || !empty($lk['nama_aset'])): ?>
     <div>
       <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Aset Terkait</p>
@@ -128,7 +111,94 @@ $prosesLabels = ['I' => 'Proses I â€” Perbaikan Langsung', 'II' => 'Proses II â€
       <?php endif; ?>
     </div>
     <?php endif; ?>
+    <div>
+      <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Unit Pengelola</p>
+      <p class="text-sm font-medium <?= empty($unitPengelola) ? 'text-slate-400 italic' : 'text-slate-800' ?>"><?= esc(\App\Config\IPSRS::labelPengelola($unitPengelola ?? null)) ?></p>
+    </div>
   </div>
+
+  <?php if (!empty($foto)): ?>
+  <div class="mt-5 pt-5 border-t border-slate-100">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+      <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Foto dari Pelapor <span class="ml-1 normal-case tracking-normal font-medium text-slate-400">(<?= count($foto) ?> foto)</span></h2>
+      <p class="text-xs text-slate-400">Klik foto untuk memperbesar</p>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      <?php foreach ($foto as $i => $f): ?>
+      <?php $fotoUrl = '/ipsrs/lk/' . esc($id, 'url') . '/foto/' . esc($f['id'], 'url'); ?>
+      <button type="button" data-foto-index="<?= $i ?>" data-foto-src="<?= $fotoUrl ?>"
+              class="foto-pelapor group relative block aspect-[4/3] w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
+              aria-label="Perbesar foto <?= $i + 1 ?> dari <?= count($foto) ?>">
+        <img src="<?= $fotoUrl ?>" alt="Foto kerusakan <?= $i + 1 ?> dari pelapor" loading="lazy"
+             class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+             onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'absolute inset-0 flex items-center justify-center text-xs text-slate-400',textContent:'Foto tidak tersedia'}))">
+        <span class="absolute bottom-1.5 left-1.5 rounded bg-slate-900/70 px-1.5 py-0.5 text-[11px] font-medium text-white"><?= $i + 1 ?></span>
+      </button>
+      <?php endforeach; ?>
+    </div>
+  </div>
+
+  <div id="foto-viewer" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/95 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="foto-viewer-judul">
+    <div class="relative flex max-h-full w-full max-w-4xl flex-col">
+      <div class="mb-3 flex items-center justify-between gap-3 text-white">
+        <p id="foto-viewer-judul" class="text-sm font-medium"></p>
+        <div class="flex items-center gap-2">
+          <a id="foto-viewer-asli" href="#" target="_blank" rel="noopener" class="rounded-md px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white">Buka ukuran asli</a>
+          <button type="button" data-foto-tutup class="rounded-md p-1.5 text-white/80 hover:bg-white/10 hover:text-white" aria-label="Tutup">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="relative flex min-h-0 items-center justify-center">
+        <img id="foto-viewer-img" src="" alt="" class="max-h-[78vh] max-w-full rounded-lg object-contain shadow-2xl">
+        <?php if (count($foto) > 1): ?>
+        <button type="button" data-foto-geser="-1" class="absolute left-0 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-800 shadow hover:bg-white" aria-label="Foto sebelumnya">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button type="button" data-foto-geser="1" class="absolute right-0 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-800 shadow hover:bg-white" aria-label="Foto berikutnya">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function () {
+    const viewer = document.getElementById('foto-viewer');
+    document.body.appendChild(viewer); // keluar dari kartu agar menutupi seluruh halaman
+    const img = document.getElementById('foto-viewer-img');
+    const judul = document.getElementById('foto-viewer-judul');
+    const asli = document.getElementById('foto-viewer-asli');
+    const daftar = [...document.querySelectorAll('.foto-pelapor')];
+    let aktif = 0, pemicu = null;
+    function tampil(i) {
+      aktif = (i + daftar.length) % daftar.length;
+      img.src = asli.href = daftar[aktif].dataset.fotoSrc;
+      img.alt = judul.textContent = 'Foto ' + (aktif + 1) + ' dari ' + daftar.length;
+    }
+    function tutup() {
+      viewer.classList.add('hidden'); viewer.classList.remove('flex');
+      document.body.style.overflow = '';
+      if (pemicu) pemicu.focus();
+    }
+    daftar.forEach((tombol, i) => tombol.addEventListener('click', () => {
+      pemicu = tombol; tampil(i);
+      viewer.classList.remove('hidden'); viewer.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      viewer.querySelector('[data-foto-tutup]').focus();
+    }));
+    viewer.querySelectorAll('[data-foto-geser]').forEach(t => t.addEventListener('click', () => tampil(aktif + Number(t.dataset.fotoGeser))));
+    viewer.querySelector('[data-foto-tutup]').addEventListener('click', tutup);
+    viewer.addEventListener('click', e => { if (e.target === viewer) tutup(); });
+    document.addEventListener('keydown', e => {
+      if (viewer.classList.contains('hidden')) return;
+      if (e.key === 'Escape') tutup();
+      if (e.key === 'ArrowRight' && daftar.length > 1) tampil(aktif + 1);
+      if (e.key === 'ArrowLeft' && daftar.length > 1) tampil(aktif - 1);
+    });
+  })();
+  </script>
+  <?php endif; ?>
 </div>
 
 <!-- Status Timeline -->
