@@ -12,6 +12,8 @@ final class FotoLaporan
 {
     public const MAX_FOTO = 3;
     public const MAX_SIZE_BYTES = 5 * 1024 * 1024;
+    /** Total semua foto dalam satu laporan; di bawah post_max_size server (10 MB). */
+    public const MAX_TOTAL_BYTES = 9 * 1024 * 1024;
     public const MAX_SISI = 1600;
     private const MAX_PIXEL = 50_000_000;
 

@@ -90,6 +90,16 @@ final class PublicReportLifecycleHttpTest extends CIUnitTestCase
         $this->assertSame(\App\Config\IPSRS::LAPOR_IP_MAX, $this->db->table('laporan_kerusakan')->countAllResults());
     }
 
+    public function testOversizedSubmissionReturnsToTheFormInsteadOfFailingCsrf(): void
+    {
+        $response = $this->withHeaders(['Content-Length' => (string) (ini_parse_quantity((string) ini_get('post_max_size')) + 1)])
+            ->post('lapor', ['pelapor' => 'Penguji']);
+
+        $response->assertRedirectTo('/lapor');
+        $this->assertStringContainsString('Ukuran foto terlalu besar', (string) session('error'));
+        $this->assertSame(0, $this->db->table('laporan_kerusakan')->countAllResults());
+    }
+
     public function testDisposedUnitIsNotOfferedOnTheForm(): void
     {
         $response = $this->get('lapor');

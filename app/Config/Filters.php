@@ -28,6 +28,7 @@ class Filters extends BaseFilters
     public array $aliases = [
         'auth'          => AuthFilter::class,
         'csrf'          => CSRF::class,
+        'ukurankiriman' => \App\Filters\UkuranKiriman::class,
         'toolbar'       => DebugToolbar::class,
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,
@@ -109,6 +110,10 @@ class Filters extends BaseFilters
      */
     public array $filters = [
         
+        // Harus sebelum csrf: kiriman di atas post_max_size tiba tanpa token.
+        'ukurankiriman' => [
+            'before' => ['lapor'],
+        ],
         'csrf' => [
             'before' => ['ipsrs/*', 'login', 'lapor', 'logout'],
         ],

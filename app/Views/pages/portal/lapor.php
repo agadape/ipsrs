@@ -243,7 +243,7 @@
     const fotoInput = document.getElementById('foto');
     const fotoPesan = document.getElementById('foto-pesan');
     const fotoPratinjau = document.getElementById('foto-pratinjau');
-    const FOTO_MAKS = 3, FOTO_SISI = 1600, FOTO_UKURAN = 5 * 1024 * 1024;
+    const FOTO_MAKS = 3, FOTO_SISI = 1600, FOTO_UKURAN = 5 * 1024 * 1024, FOTO_TOTAL = 9 * 1024 * 1024;
     let fotoTerpilih = [], fotoDiproses = false;
 
     function pesanFoto(teks) {
@@ -309,6 +309,8 @@
             const siap = await perkecilFoto(file);
             if (!['image/jpeg', 'image/png'].includes(siap.type)) { pesan = 'Foto harus berupa JPG atau PNG.'; continue; }
             if (siap.size > FOTO_UKURAN) { pesan = 'Ukuran setiap foto maksimal 5 MB.'; continue; }
+            const total = fotoTerpilih.reduce((n, f) => n + f.size, 0) + siap.size;
+            if (total > FOTO_TOTAL) { pesan = 'Total ukuran foto maksimal 9 MB. Pilih foto yang lebih kecil.'; continue; }
             fotoTerpilih.push(siap);
         }
         fotoDiproses = false;

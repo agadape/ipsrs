@@ -51,6 +51,9 @@ class Portal extends BaseController
             static fn($file): bool => $file->getError() !== UPLOAD_ERR_NO_FILE
         );
         $fotoError = count($unggahan) > FotoLaporan::MAX_FOTO ? 'Foto maksimal ' . FotoLaporan::MAX_FOTO . ' buah.' : null;
+        if (array_sum(array_map(static fn($file): int => (int) $file->getSize(), $unggahan)) > FotoLaporan::MAX_TOTAL_BYTES) {
+            $fotoError ??= 'Total ukuran foto maksimal 9 MB.';
+        }
         foreach ($unggahan as $file) {
             $fotoError ??= $file->isValid()
                 ? $fotoStorage->validate($file->getTempName())
