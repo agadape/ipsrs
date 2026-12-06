@@ -17,6 +17,16 @@ class LkpModel extends BaseModel
             ->getResultArray();
     }
 
+    /** LKP yang tercatat langsung pada satu unit. LKP lama tanpa unit tidak ditebak dari nama. */
+    public function getByAsetSeries(string $idSeries): array
+    {
+        return $this->qb($this->table)
+            ->where('id_aset_series', $idSeries)
+            ->orderBy('tanggal_pemeriksaan', 'DESC')
+            ->get()
+            ->getResultArray();
+    }
+
     public function getLatestByJadwal(string $idJadwal): ?array
     {
         $row = $this->qb($this->table)

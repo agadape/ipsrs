@@ -150,6 +150,71 @@ class Aset extends BaseController
         return $this->render('pages/aset/show_series', compact('aset', 'series', 'riwayat', 'riwayatLK', 'komponen', 'riwayatKanibal', 'peminjamanAktif', 'dataPenghapusan'));
     }
 
+    /** Kartu riwayat satu unit, siap dicetak. Semua data diambil lewat id unit, bukan nama. */
+    public function kartu(string $idSeries)
+    {
+        $series = (new \App\Models\AsetSeriesModel())->getById($idSeries);
+        if (!$series) {
+            return redirect()->to('/ipsrs/aset')->with('error', 'Unit aset tidak ditemukan.');
+        }
+        $aset = $this->model->getById((string) $series['id_aset']) ?? [];
+        $lkModel = new LKModel();
+        $lk = $lkModel->getByAset($idSeries);
+        $idLk = array_column($lk, 'id');
+        $sukuCadang = $lkModel->getSukuCadangUntuk($idLk);
+        $vendor = $lkModel->getVendorUntuk($idLk);
+        $lkp = (new \App\Models\LkpModel())->getByAsetSeries($idSeries);
+        $mutasi = (new \App\Models\MutasiModel())->getByAset($idSeries);
+        $pinjam = (new \App\Models\PeminjamanAsetModel())->getByAset($idSeries);
+        $kanibal = (new \App\Models\RiwayatKanibalModel())->getByAset($idSeries);
+        $isAdmin = $this->isAdmin();
+
+        // Satu linimasa untuk kejadian non-perbaikan. Nama peminjam hanya untuk Admin.
+        $kejadian = [];
+        foreach ($mutasi as $m) {
+            $kejadian[] = ['tanggal' => $m['tanggal'] ?? null, 'jenis' => 'Mutasi', 'petugas' => $m['petugas'] ?? '-',
+                'keterangan' => ($m['lokasi_asal'] ?? '-') . ' → ' . ($m['lokasi_tujuan'] ?? '-') . (($m['catatan'] ?? '') !== '' ? ' (' . $m['catatan'] . ')' : '')];
+        }
+        foreach ($pinjam as $p) {
+            $kembali = !empty($p['tgl_kembali_aktual']) ? 'kembali ' . tgl($p['tgl_kembali_aktual']) : 'belum kembali';
+            $kejadian[] = ['tanggal' => $p['tgl_pinjam'] ?? null, 'jenis' => 'Peminjaman', 'petugas' => '-',
+                'keterangan' => 'Dipinjam ' . ($isAdmin ? ($p['nama_peminjam'] ?? '-') . ', ' : '') . 'unit ' . ($p['unit_peminjam'] ?? '-') . ', ' . $kembali];
+        }
+        foreach ($kanibal as $k) {
+            $peran = ($k['id_series_donor'] ?? '') === $idSeries ? 'diambil dari unit ini' : 'dipasang ke unit ini';
+            $kejadian[] = ['tanggal' => $k['tanggal'] ?? null, 'jenis' => 'Kanibalisasi', 'petugas' => $k['petugas'] ?? '-',
+                'keterangan' => ($k['nama_komponen'] ?? '-') . ' ' . $peran . (!empty($k['no_order_lk']) ? ' (' . $k['no_order_lk'] . ')' : '')];
+        }
+        usort($kejadian, fn($a, $b) => strcmp((string) $b['tanggal'], (string) $a['tanggal']));
+
+        $downTime = array_filter(array_column($lk, 'down_time'), fn($v) => $v !== null && $v !== '');
+        $ringkasan = [
+            'lk'                 => count($lk),
+            'lk_aktif'           => count(array_filter($lk, fn($l) => ($l['status'] ?? '') !== IPSRS::STATUS_LK[6])),
+            'total_down_time'    => $downTime === [] ? null : array_sum($downTime),
+            'preventif'          => count($lkp),
+            'preventif_terakhir' => $lkp[0]['tanggal_pemeriksaan'] ?? null,
+            'suku_cadang'        => array_sum(array_map('intval', array_column($sukuCadang, 'jumlah'))),
+        ];
+
+        return view('pages/aset/kartu', [
+            'series'      => $series,
+            'aset'        => $aset,
+            'lk'          => $lk,
+            'noOrder'     => array_column($lk, 'no_order', 'id'),
+            'sukuCadang'  => $sukuCadang,
+            'vendor'      => $vendor,
+            'lkp'         => $lkp,
+            'mutasi'      => $mutasi,
+            'pinjam'      => $pinjam,
+            'kanibal'     => $kanibal,
+            'kejadian'    => $kejadian,
+            'penghapusan' => (new \App\Models\PenghapusanAsetModel())->getByAset($idSeries),
+            'ringkasan'   => $ringkasan,
+            'dicetak'     => date('d/m/Y H:i'),
+        ]);
+    }
+
     /** Structured component list for the authenticated kanibal form. */
     public function components(string $idSeries)
     {

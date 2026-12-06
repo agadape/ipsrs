@@ -61,7 +61,7 @@ class AuthFilter implements FilterInterface
         if ($role !== 'teknisi') {
             return false;
         }
-        if (in_array($resource, ['pengguna', 'vendor', 'kategori-aset', 'kode-kerusakan', 'kanibal', 'penghapusan', 'laporan', 'peminjaman'], true)) {
+        if (in_array($resource, ['pengguna', 'vendor', 'ruangan', 'kategori-aset', 'kode-kerusakan', 'kanibal', 'penghapusan', 'laporan', 'peminjaman'], true)) {
             return false;
         }
         if ($resource === 'aset') {
@@ -87,7 +87,8 @@ class AuthFilter implements FilterInterface
             return false;
         }
         if ($action === 'series') {
-            return ($segments[4] ?? '') === '';
+            // Teknisi boleh membaca detail unit dan kartu riwayatnya, tidak boleh mengubah.
+            return in_array($segments[4] ?? '', ['', 'kartu'], true);
         }
 
         return ($segments[3] ?? '') !== 'edit';

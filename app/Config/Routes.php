@@ -40,6 +40,7 @@ $routes->group('ipsrs', ['filter' => 'auth'], function ($routes) {
     $routes->get('aset/series/(:segment)/komponen', 'Aset::components/$1');
     
     $routes->get('aset/(:segment)/qr',        'Aset::qr/$1');
+    $routes->get('aset/series/(:segment)/kartu',    'Aset::kartu/$1');
     $routes->get('aset/series/(:segment)',          'Aset::showSeries/$1');
     $routes->get('aset/series/(:segment)/edit',     'Aset::editSeries/$1');
     $routes->post('aset/series/(:segment)/edit',    'Aset::updateSeries/$1');
@@ -95,6 +96,12 @@ $routes->group('ipsrs', ['filter' => 'auth'], function ($routes) {
     $routes->post('kategori-aset/tambah',          'KategoriAset::tambah');
     $routes->post('kategori-aset/(:segment)/edit', 'KategoriAset::edit/$1');
     $routes->post('kategori-aset/(:segment)/delete', 'KategoriAset::delete/$1');
+
+    // Ruangan (master data lokasi)
+    $routes->get('ruangan',                  'Ruangan::index');
+    $routes->post('ruangan/tambah',          'Ruangan::tambah');
+    $routes->post('ruangan/(:segment)/edit', 'Ruangan::edit/$1');
+    $routes->post('ruangan/(:segment)/delete', 'Ruangan::delete/$1');
 
     // Kode Kerusakan (master data)
     $routes->get('kode-kerusakan',                  'KodeKerusakan::index');

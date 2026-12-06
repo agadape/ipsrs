@@ -113,6 +113,7 @@ if (!function_exists('ico')) {
       <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-3 mb-2">Sistem</p>
       <div class="space-y-0.5">
         <?= navLink('/ipsrs/pengguna',        'Data Pengguna', ico('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'), $path) ?>
+        <?= navLink('/ipsrs/ruangan',        'Data Ruangan',  ico('<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>'), $path) ?>
         <?= navLink('/ipsrs/kategori-aset',  'Kategori Aset', ico('<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'), $path) ?>
         <?= navLink('/ipsrs/kode-kerusakan', 'Kode Kerusakan', ico('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'), $path) ?>
         <?= navLink('/ipsrs/vendor',         'Data Vendor',    ico('<path d="M3 21h18M3 7v14M21 7v14M6 11h.01M6 15h.01M10 11h.01M10 15h.01M14 11h.01M14 15h.01M18 11h.01M18 15h.01M5 7l7-4 7 4"/>'), $path) ?>

@@ -93,6 +93,18 @@ class LKModel extends BaseModel
         return $data;
     }
 
+    /** Suku cadang untuk banyak LK sekaligus. */
+    public function getSukuCadangUntuk(array $idLk): array
+    {
+        return $idLk === [] ? [] : $this->qb('detail_suku_cadang_lk')->whereIn('id_lk', $idLk)->get()->getResultArray();
+    }
+
+    /** Vendor untuk banyak LK sekaligus. */
+    public function getVendorUntuk(array $idLk): array
+    {
+        return $idLk === [] ? [] : $this->qb('detail_vendor_lk')->whereIn('id_lk', $idLk)->get()->getResultArray();
+    }
+
     public function nextNoOrder(string $column = 'no_order', string $prefix = '', int $padLen = IPSRS::PAD_LK): string
     {
         return parent::nextNoOrder($column, $prefix ?: IPSRS::PREFIX_LK . date('Ym') . '-', $padLen);
